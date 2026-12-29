@@ -1,35 +1,38 @@
+import { Prisma } from "@infra/prisma/generated/client";
 import { HttpException, HttpStatus, Injectable } from "@nestjs/common";
+import { AuthRepo } from "./auth.repo";
 import { LoginRequestInput } from "./dto/request/_login-request.input";
 import { RegisterRequestInput } from "./dto/request/_register-request.input";
-import { TokenService } from "./token.service";
-import { AuthRepo } from "./auth.repo";
 import { AuthResponseInput } from "./dto/response";
-import { Prisma } from "@infra/prisma/generated/client";
+import { TokenService } from "./token.service";
 
 @Injectable()
 export class AuthService {
 	constructor(
-    private readonly ar: AuthRepo,
-    private readonly ts: TokenService,
+		private readonly ar: AuthRepo,
+		private readonly ts: TokenService
 	) {}
 
 	async register(req: RegisterRequestInput, ipAddress: string): Promise<AuthResponseInput> {
-    const email = req.email.trim().toLowerCase();
+		const email = req.email.trim().toLowerCase();
 
-    try {
-      const { account, refreshToken } = await this.ar.create({ ...req, email, }, ipAddress);
+		try {
+			const { account, refreshToken } = await this.ar.create({ ...req, email }, ipAddress);
 
-      return {
-        access_token: this.ts.createAccess({ sub: account.id, email: account.email }),
-        refresh_token: refreshToken
-      }
-    } catch (err) {
+			return {
+				access_token: this.ts.createAccess({ sub: account.id, email: account.email }),
+				refresh_token: refreshToken
+			};
+		} catch (err) {
 			if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === "P2002")
-				throw new HttpException({
-					status: HttpStatus.CONFLICT,
-					title: "Ошибка регистрации",
-          detail: "Пользователь с таким email уже зарегистрирован",
-				}, HttpStatus.CONFLICT,);
+				throw new HttpException(
+					{
+						status: HttpStatus.CONFLICT,
+						title: "Ошибка регистрации",
+						detail: "Пользователь с таким email уже зарегистрирован"
+					},
+					HttpStatus.CONFLICT
+				);
 			throw err;
 		}
 	}
@@ -51,16 +54,16 @@ export class AuthService {
 			);
 
 		return {
-      access_token: this.ts.createAccess({ sub: account.id, email: account.email }),
-      refresh_token: await this.ts.createRefresh(account.id, ipAddress)
-    };
+			access_token: this.ts.createAccess({ sub: account.id, email: account.email }),
+			refresh_token: await this.ts.createRefresh(account.id, ipAddress)
+		};
 	}
 
 	async refresh(refresh_token: string, ipAddress: string) {
 		return this.ts.refresh(refresh_token, ipAddress);
 	}
 
- 	logout(token: string) {
+	logout(token: string) {
 		return this.ts.logout(token);
 	}
 }

@@ -1,10 +1,10 @@
+import { Account } from "@infra/prisma/generated/client";
 import { PrismaService } from "@infra/prisma/prisma.service";
 import { Injectable } from "@nestjs/common";
 import { normalizePhone } from "@shared/utils";
 import argon2 from "argon2";
 import { RegisterRequestInput } from "./dto/request";
 import { TokenService } from "./token.service";
-import { Account } from "@infra/prisma/generated/client";
 
 @Injectable()
 export class AuthRepo {
@@ -13,11 +13,12 @@ export class AuthRepo {
 		private readonly ts: TokenService
 	) {}
 
-  readonly dummyHash = argon2.hash("hash");
+	readonly dummyHash = argon2.hash("hash");
 
 	async findAccountByEmail(email: string): Promise<Account | null> {
 		return await this.prisma.account.findUnique({
-			where: { email }});
+			where: { email }
+		});
 	}
 
 	async create(req: RegisterRequestInput, ipAddress: string) {

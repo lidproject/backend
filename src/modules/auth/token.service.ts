@@ -83,8 +83,8 @@ export class TokenService {
 		return { success: true };
 	}
 
-  async verifyAccess(token: string): Promise<JwtPayload> {
-    const payload = await this.jwt.verifyAsync<JwtPayload>(token);
-    return payload;
-  }
+	async verifyAccess(token: string): Promise<JwtPayload> {
+		const payload = await this.jwt.verifyAsync<JwtPayload>(token);
+		return payload;
+	}
 }

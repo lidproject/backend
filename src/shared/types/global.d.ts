@@ -1,3 +1,5 @@
+import { UserPrivate } from "@modules/user/types/user.type";
+
 export {};
 
 declare global {
@@ -10,9 +12,17 @@ declare global {
 	};
 
 	namespace Express {
+		interface User {
+			id: string;
+			email: string;
+		}
+		interface Cookies {
+			refresh_token?: string;
+		}
 		interface Request {
-			user?: { id: string, email: string };
-			cookies: { refresh_token?: string };
+			user?: User;
+			profile: UserPrivate;
+			cookies: Cookies;
 		}
 	}
 }

@@ -1,24 +1,37 @@
-import { Body, Controller, Get, HttpCode, HttpException, HttpStatus, Post, Req, Res } from "@nestjs/common";
 import {
-	ApiBearerAuth,
-	ApiBody,
-	ApiOperation,
-	ApiResponse,
-	ApiTags
-} from "@nestjs/swagger";
-import type { Request, Response } from "express";
+	Body,
+	Controller,
+	Get,
+	HttpCode,
+	HttpException,
+	HttpStatus,
+	Post,
+	Req,
+	Res
+} from "@nestjs/common";
+import { ApiBearerAuth, ApiBody, ApiOperation, ApiResponse, ApiTags } from "@nestjs/swagger";
 import { Ip } from "@shared/decorators";
 import { UnAuthorizedDto } from "@shared/dto/errors.dto";
 import { GlobalSuccessDto } from "@shared/dto/global.dto";
+import type { Request, Response } from "express";
 import { AuthService } from "./auth.service";
+import { Protected } from "./decorators";
 import { LoginRequestInput, RegisterRequestInput } from "./dto/request";
 import { AuthResponseInput } from "./dto/response";
-import { Protected } from "./decorators";
+import { CompanyAccess, CurrentUser, WithUser } from "@modules/access/decorator";
+import type { UserPrivate } from "@modules/user/types/user.type";
 
 @ApiTags("AUTH")
 @Controller()
 export class AuthController {
 	constructor(private readonly authService: AuthService) {}
+
+	@CompanyAccess()
+	@Get("test")
+	@HttpCode(HttpStatus.OK)
+	test(@CurrentUser() user: UserPrivate) {
+		return user;
+	}
 
 	@Post("auth/register")
 	@ApiOperation({ summary: "Регистрация" })
@@ -29,7 +42,11 @@ export class AuthController {
 		type: AuthResponseInput
 	})
 	@HttpCode(HttpStatus.CREATED)
-	async register(@Body() dto: RegisterRequestInput, @Res({ passthrough: true }) res: Response, @Ip() userIp) {
+	async register(
+		@Body() dto: RegisterRequestInput,
+		@Res({ passthrough: true }) res: Response,
+		@Ip() userIp
+	) {
 		const { access_token, refresh_token } = await this.authService.register(dto, userIp);
 
 		res.cookie("refresh_token", refresh_token, {
@@ -52,18 +69,22 @@ export class AuthController {
 		type: AuthResponseInput
 	})
 	@HttpCode(HttpStatus.OK)
-	async login(@Body() dto: LoginRequestInput, @Res({ passthrough: true }) res: Response, @Ip() userIp) {
+	async login(
+		@Body() dto: LoginRequestInput,
+		@Res({ passthrough: true }) res: Response,
+		@Ip() userIp
+	) {
 		const { access_token, refresh_token } = await this.authService.login(dto, userIp);
 
 		res.cookie("refresh_token", refresh_token, {
 			httpOnly: true,
 			secure: process.env.NODE_ENV === "production",
 			sameSite: "lax",
-			// path: "/auth",
+			path: "/auth",
 			maxAge: 30 * 24 * 60 * 60 * 1000
 		});
 
-		return { access_token }
+		return { access_token };
 	}
 
 	@ApiOperation({ summary: "Refresh" })
@@ -75,10 +96,11 @@ export class AuthController {
 	@Post("auth/refresh")
 	@HttpCode(HttpStatus.OK)
 	async refresh(
-		@Req() req: Request, @Res({ passthrough: true }) res: Response,
-		@Ip() userIp: string,
+		@Req() req: Request,
+		@Res({ passthrough: true }) res: Response,
+		@Ip() userIp: string
 	) {
-    const token = req.cookies.refresh_token as string | undefined;
+		const token = req.cookies.refresh_token as string | undefined;
 
 		if (!token)
 			throw new HttpException(
@@ -88,14 +110,14 @@ export class AuthController {
 				},
 				HttpStatus.UNAUTHORIZED
 			);
-      
-    const { access_token, refresh_token } = await this.authService.refresh(token, userIp);
 
-    res.cookie("refresh_token", refresh_token, {
+		const { access_token, refresh_token } = await this.authService.refresh(token, userIp);
+
+		res.cookie("refresh_token", refresh_token, {
 			httpOnly: true,
 			secure: process.env.NODE_ENV === "production",
 			sameSite: "lax",
-			// path: "/auth",
+			path: "/auth",
 			maxAge: 30 * 24 * 60 * 60 * 1000
 		});
 

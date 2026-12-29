@@ -6,7 +6,6 @@ import {
 	Injectable
 } from "@nestjs/common";
 import { type Request } from "express";
-import { verifyToken } from "../_verify-user-token.util";
 import { TokenService } from "../token.service";
 
 @Injectable()

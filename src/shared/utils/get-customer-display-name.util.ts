@@ -1,4 +1,4 @@
-import { getFullName } from "./get-full-name.util";
+import { getFullName } from "./_get-full-name.util";
 
 type Props = {
 	firstName: string | null;
