@@ -4,7 +4,7 @@ import { type Request } from "express";
 export const AuthorizedUser = createParamDecorator((_: unknown, ctx: ExecutionContext) => {
 	const req = ctx.switchToHttp().getRequest<Request>();
 
-	if (!req.user) throw new Error("AuthorizedUserId requires AuthGuard");
+	if (!req.account) throw new Error("AuthorizedUserId requires AuthGuard");
 
-	return { userId: req.user.id, email: req.user.email };
+	return { userId: req.account.id, email: req.account.email };
 });

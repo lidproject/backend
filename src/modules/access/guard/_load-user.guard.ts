@@ -10,10 +10,10 @@ export class LoadUserGuard implements CanActivate {
 	async canActivate(ctx: ExecutionContext) {
 		const req = ctx.switchToHttp().getRequest<Request>();
 
-		const profile = await this.us.findByAccountId(req.user!.id);
+		const user = await this.us.findByAccountId(req.account!.id);
 
-		if (!profile) throw forbidden();
-		req.profile = profile;
+		if (!user) throw forbidden();
+		req.user = user;
 
 		return true;
 	}

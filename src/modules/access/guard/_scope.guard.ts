@@ -20,7 +20,7 @@ export class ScopeGuard implements CanActivate {
     if (!required?.length) return true;
 
     const req = ctx.switchToHttp().getRequest<Request>();
-    const owned = new Set(req.profile?.permissions?.map(p => p.name));
+    const owned = new Set(req.user?.permissions?.map(p => p.name));
 
     if (!required.every(s => owned.has(s))) throw forbidden("Недостаточно прав");
 

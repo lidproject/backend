@@ -14,7 +14,7 @@ export class CompanyGuard implements CanActivate {
 		const req = context.switchToHttp().getRequest<Request>();
 		const { company_id, location_id } = req.params as Record<string, string | undefined>;
 
-		await this.as.assertAccess(req.profile!, company_id, location_id);
+		await this.as.assertAccess(req.user!, company_id, location_id);
 
 		return true;
 

@@ -12,7 +12,8 @@ declare global {
 	};
 
 	namespace Express {
-		interface User {
+		interface User extends UserPrivate {}
+		interface Account {
 			id: string;
 			email: string;
 		}
@@ -20,8 +21,8 @@ declare global {
 			refresh_token?: string;
 		}
 		interface Request {
+			account?: Account;
 			user?: User;
-			profile: UserPrivate;
 			cookies: Cookies;
 		}
 	}

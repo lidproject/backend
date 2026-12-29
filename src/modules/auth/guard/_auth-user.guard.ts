@@ -29,7 +29,7 @@ export class AuthGuard implements CanActivate {
 
 		try {
 			const account = await this.ts.verifyAccess(token);
-			req.user = { id: account.sub, email: account.email };
+			req.account = { id: account.sub, email: account.email };
 		} catch {
 			throw new HttpException(
 				{
