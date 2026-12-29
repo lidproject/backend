@@ -88,4 +88,4 @@ docker-compose.override.local.yml
 *.key
 *.secret
 
-PRIVATE.MD
+docs/local

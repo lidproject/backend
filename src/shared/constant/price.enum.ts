@@ -1,4 +1,4 @@
 export enum PriceSortOrder {
-  ASC = "asc",
-  DESC = "desc",
+	ASC = "asc",
+	DESC = "desc"
 }
