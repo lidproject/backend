@@ -7,17 +7,17 @@
 // } from "@nestjs/common";
 // import { UserPrivate } from "@/user/types/user.type";
 // import { AccessService } from "../access.service";
-//
+
 // @Injectable()
 // export class CompanyGuard implements CanActivate {
 // 	constructor(private readonly accessService: AccessService) {}
-//
+
 // 	// НЕМНОГО НЕ СХОДИТСЯ - СНЕСТИ ГВАРД ДЛЯ КОМПАНИИ И ЛОКАЦИИ И ОБЪЕДИНИТЬ
 // 	async canActivate(context: ExecutionContext): Promise<boolean> {
 // 		const req = context.switchToHttp().getRequest();
 // 		const user: UserPrivate = req.user;
 // 		const companyId = user.companyId;
-//
+
 // 		const access = await this.accessService.accessCompany(user, companyId);
 // 		if (!access)
 // 			throw new HttpException(
@@ -39,7 +39,7 @@
 // 				HttpStatus.FORBIDDEN,
 // 				{ cause: new Error() }
 // 			);
-//
+
 // 		return true;
 // 	}
 // }

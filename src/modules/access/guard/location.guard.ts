@@ -8,20 +8,20 @@
 // import { UserPrivate } from "@/user/types/user.type";
 // import { UserService } from "@/user/user.service";
 // import { AccessService } from "../access.service";
-//
+
 // @Injectable()
 // export class LocationGuard implements CanActivate {
 // 	constructor(
 // 		private readonly accessService: AccessService,
 // 		private readonly userService: UserService
 // 	) {}
-//
+
 // 	async canActivate(context: ExecutionContext): Promise<boolean> {
 // 		const req = context.switchToHttp().getRequest();
 // 		const user: UserPrivate = req.user;
 // 		const locationId = req.params.location_id;
 // 		const access = await this.accessService.accessLocation(user, locationId);
-//
+
 // 		if (!access)
 // 			throw new HttpException(
 // 				{
@@ -42,7 +42,7 @@
 // 				HttpStatus.FORBIDDEN,
 // 				{ cause: new Error() }
 // 			);
-//
+
 // 		return true;
 // 	}
 // }

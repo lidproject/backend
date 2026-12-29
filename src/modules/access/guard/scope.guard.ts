@@ -8,22 +8,22 @@
 // import { Reflector } from "@nestjs/core";
 // import { UserPrivate } from "@/user/types/user.type";
 // import { SCOPE_KEY } from "../decorator/scopes.decorator";
-//
+
 // @Injectable()
 // export class ScopeGuard implements CanActivate {
 // 	constructor(private readonly reflector: Reflector) {}
-//
+
 // 	canActivate(context: ExecutionContext): boolean {
 // 		const requiredScopes: string[] =
 // 			this.reflector.get<string[]>(SCOPE_KEY, context.getHandler()) || [];
-//
+
 // 		if (!requiredScopes.length) return true;
-//
+
 // 		const req = context.switchToHttp().getRequest();
 // 		const user: UserPrivate = req.user;
-//
+
 // 		// console.log(user.permissions);
-//
+
 // 		if (!user.permissions?.length)
 // 			throw new HttpException(
 // 				{
@@ -41,11 +41,11 @@
 // 				},
 // 				HttpStatus.FORBIDDEN
 // 			);
-//
+
 // 		const userPermissions = user.permissions.map(p => p.name) || [];
-//
+
 // 		const hasAccess = requiredScopes.every(scope => userPermissions.includes(scope));
-//
+
 // 		if (!hasAccess)
 // 			throw new HttpException(
 // 				{
@@ -65,7 +65,7 @@
 // 				},
 // 				HttpStatus.FORBIDDEN
 // 			);
-//
+
 // 		return true;
 // 	}
 // }
