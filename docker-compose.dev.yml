@@ -1,21 +1,65 @@
 services:
-  postgres:
-    container_name: postgres
-    image: postgres:18.0
-    environment:
-      - POSTGRES_USER=${POSTGRES_USER}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD}
-      - POSTGRES_DB=${POSTGRES_DB}
-    ports:
-      - "127.0.0.1:5433:5432"
-    volumes:
-      - postgres__data:/var/lib/postgresql
+  migrate:
+    build:
+      context: .
+      target: migrate-dev
+    env_file:
+      - .env.development
+    depends_on:
+      postgres:
+        condition: service_healthy
     networks:
       - backend
 
-networks:
   backend:
-    driver: bridge
+    container_name: backend
+    build:
+      context: .
+      target: dev
+    image: backend:dev
+    env_file:
+      - .env.development
+    ports:
+      - 127.0.0.1:8080:8080
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    develop:
+      watch:
+        - action: sync
+          path: ./src
+          target: /app/src
+        - action: rebuild
+          path: package.json
+        - action: rebuild
+          path: yarn.lock
+        - action: rebuild
+          path: db
+    mem_limit: 1g
+    networks:
+      - backend
+
+  postgres:
+    container_name: postgres
+    image: postgres:18.0
+    env_file:
+      - .env.development
+    ports:
+      - 127.0.0.1:5433:5432
+    volumes:
+      - postgres__data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U $$POSTGRES_USER -d $$POSTGRES_DB"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+    mem_limit: 1g
+    networks:
+      - backend
 
 volumes:
   postgres__data:
+
+networks:
+  backend:

@@ -1,47 +1,60 @@
-FROM node:24-alpine AS build
+FROM node:26.7-alpine AS base
 
 WORKDIR /app
 
-RUN apk add --no-cache openssl && corepack enable
+RUN apk add --no-cache openssl && npm install -g corepack && corepack enable
 
 COPY package.json yarn.lock .yarnrc.yml ./
 
 RUN --mount=type=cache,target=/root/.yarn/berry/cache \
     yarn install --immutable
 
+
+FROM base AS dev
+ENV NODE_ENV=dev
+
 COPY . .
 
-RUN yarn prisma generate --schema=./db/schema.prisma
+RUN POSTGRES_DATABASE_URL=postgres://x:x@localhost:5432/x \
+    yarn prisma generate --config prisma7.config.ts
+
+EXPOSE 8080
+
+CMD ["yarn", "start:docker"]
+
+
+FROM dev AS migrate-dev
+CMD ["yarn", "db:deploy"]
+
+
+FROM base AS build
+
+COPY . .
+
+RUN POSTGRES_DATABASE_URL=postgres://x:x@localhost:5432/x \
+    yarn prisma generate --config prisma7.config.ts
 RUN yarn build
 
-FROM node:24-alpine AS deps
+
+FROM build AS migrate
+CMD ["yarn", "db:deploy"]
+
+
+FROM base AS deps
+
+RUN yarn workspaces focus --production
+
+
+FROM node:26.7-alpine AS production
+ENV NODE_ENV=production
 
 WORKDIR /app
-
-RUN apk add --no-cache openssl && corepack enable
-
-COPY package.json yarn.lock .yarnrc.yml ./
-COPY db ./db
-
-RUN --mount=type=cache,target=/root/.yarn/berry/cache \
-    yarn workspaces focus --production
-RUN yarn prisma generate --schema=./db/schema.prisma
-
-FROM node:24-alpine AS production
-ARG NODE_ENV=production
-ENV NODE_ENV=${NODE_ENV}
-
-WORKDIR /app
-
-RUN apk add --no-cache openssl
 
 COPY --chown=node:node package.json ./
 COPY --from=deps --chown=node:node /app/node_modules ./node_modules
 COPY --from=build --chown=node:node /app/dist ./dist
-COPY --from=build --chown=node:node /app/db ./db
-COPY --from=build --chown=node:node /app/assets/fonts ./assets/fonts
 
 USER node
 EXPOSE 8080
 
-CMD ["node", "dist/src/main.js"]
+CMD ["node", "dist/main.js"]

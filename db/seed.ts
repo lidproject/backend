@@ -1,6 +1,9 @@
-import { Prisma, PrismaClient } from "@prisma/client";
+import { PrismaPg } from "@prisma/adapter-pg";
+import { Prisma, PrismaClient } from "../src/infra/prisma/generated/client";
 
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.POSTGRES_DATABASE_URL }),
+});
 
 const permissions = [
   "service:create",
@@ -84,9 +87,11 @@ const permissions = [
   "transactions-category:update",
   "transactions-category:write",
   "transactions-category:delete",
-];
+] as const;
 
-const employeePermissions = [
+type Permission = (typeof permissions)[number];
+
+const employeePermissions: Permission[] = [
   "schedule:create",
   "schedule:all",
   "schedule:first",
@@ -115,7 +120,7 @@ const employeePermissions = [
   "invoice:download",
 ];
 
-const ROLE_PRESETS: Record<string, string[]> = {
+const ROLE_PRESETS: Record<string, readonly Permission[]> = {
   owner: permissions,
   employee: employeePermissions,
 };
@@ -127,128 +132,37 @@ const TRANSACTION_CATEGORIES: Prisma.TransactionCategoryCreateManyInput[] = [
 ];
 
 const main = async () => {
-  try {
-    console.log("🌱 Starting database seeding...");
+  await prisma.permission.createMany({
+    data: permissions.map((name) => ({ name })),
+    skipDuplicates: true,
+  });
 
-    const existingRoles = await prisma.role.findMany({
-      select: { name: true },
+  for (const [name, preset] of Object.entries(ROLE_PRESETS)) {
+    const connect = preset.map((permission) => ({ name: permission }));
+
+    await prisma.role.upsert({
+      where: { name },
+      create: { name, permissions: { connect } },
+      update: { permissions: { connect } },
     });
-    const existingRoleNames = new Set(existingRoles.map((r) => r.name));
-
-    const newRoles = Object.keys(ROLE_PRESETS).filter(
-      (name) => !existingRoleNames.has(name),
-    );
-
-    if (newRoles.length > 0) {
-      await prisma.role.createMany({
-        data: newRoles.map((name) => ({ name })),
-      });
-      console.log(
-        `✅ Added ${newRoles.length} new roles: ${newRoles.join(", ")}`,
-      );
-    } else {
-      console.log(`ℹ️ No new roles to add`);
-    }
-
-    const existingPermissions = await prisma.permission.findMany({
-      select: { name: true },
-    });
-    const existingPermissionNames = new Set(
-      existingPermissions.map((p) => p.name),
-    );
-
-    const newPermissions = permissions.filter(
-      (name) => !existingPermissionNames.has(name),
-    );
-
-    if (newPermissions.length > 0) {
-      await prisma.permission.createMany({
-        data: newPermissions.map((name) => ({ name })),
-      });
-      console.log(
-        `✅ Added ${newPermissions.length} new permissions: ${newPermissions.join(", ")}`,
-      );
-    } else {
-      console.log(`ℹ️ No new permissions to add`);
-    }
-
-    const allRoles = await prisma.role.findMany({
-      include: { permissions: true },
-    });
-    const allPermissions = await prisma.permission.findMany();
-
-    const permissionMap = new Map(
-      allPermissions.map((perm) => [perm.name, perm.id]),
-    );
-
-    for (const role of allRoles) {
-      const preset = ROLE_PRESETS[role.name];
-      if (!preset) continue;
-
-      const currentPermissionNames = new Set(
-        role.permissions.map((p) => p.name),
-      );
-      const newPermissionsForRole = preset.filter(
-        (perm) => !currentPermissionNames.has(perm),
-      );
-
-      if (newPermissionsForRole.length > 0) {
-        await prisma.role.update({
-          where: { id: role.id },
-          data: {
-            permissions: {
-              connect: newPermissionsForRole.map((perm) => ({
-                id: permissionMap.get(perm)!,
-              })),
-            },
-          },
-        });
-        console.log(
-          `✅ Added ${newPermissionsForRole.length} new permissions to role "${role.name}": ${newPermissionsForRole.join(", ")}`,
-        );
-      } else {
-        console.log(`ℹ️ No new permissions for role "${role.name}"`);
-      }
-    }
-
-    const existTransactionCategories =
-      await prisma.transactionCategory.findMany({
-        where: { companyId: null },
-        select: { name: true, type: true },
-      });
-
-    const existTransactionKeys = new Set(
-      existTransactionCategories.map((c) => `${c.name}:${c.type}`),
-    );
-
-    const newTransactionCategories = TRANSACTION_CATEGORIES.filter(
-      (c) => !existTransactionKeys.has(`${c.name}:${c.type}`),
-    );
-
-    if (newTransactionCategories.length > 0) {
-      await prisma.transactionCategory.createMany({
-        data: newTransactionCategories,
-      });
-      console.log(
-        `✅ Added ${newTransactionCategories.length} transaction categories`,
-      );
-    } else {
-      console.log(`ℹ️ No new transaction categories to add`);
-    }
-
-    console.log("🚀 Database seeding completed successfully!");
-  } catch (err) {
-    console.error("❌ Seeding failed:", err);
-    throw new Error(err instanceof Error ? err.message : String(err));
   }
+
+  const existing = await prisma.transactionCategory.findMany({
+    where: { companyId: null },
+    select: { name: true, type: true },
+  });
+  const keys = new Set(existing.map((c) => `${c.name}:${c.type}`));
+
+  await prisma.transactionCategory.createMany({
+    data: TRANSACTION_CATEGORIES.filter((c) => !keys.has(`${c.name}:${c.type}`)),
+  });
+
+  console.log("Seed completed");
 };
 
 main()
-  .then(async () => {
-    await prisma.$disconnect();
+  .catch((error) => {
+    console.error(error);
+    process.exitCode = 1;
   })
-  .catch(async (e) => {
-    console.error(e);
-    await prisma.$disconnect();
-    process.exit(1);
-  });
+  .finally(() => prisma.$disconnect());
