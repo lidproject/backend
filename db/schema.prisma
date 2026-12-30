@@ -1,10 +1,11 @@
 generator client {
-  provider = "prisma-client-js"
+  provider     = "prisma-client"
+  output       = "../src/infra/prisma/generated"
+  moduleFormat = "cjs"
 }
 
 datasource db {
   provider = "postgresql"
-  url      = env("DATABASE_URL")
 }
 
 enum CURRENCY {
@@ -158,10 +159,10 @@ enum TRANSACTION_TYPE {
 }
 
 enum CANCEL_REASON {
-  client_cancelled          // КЛИЕНТ САМ ОТМЕНИЛ/ПОПРОСИЛ
-  client_no_show            // НЕ ЯВИЛСЯ
-  specialist_cancelled      // СОТРУДНИК ОТМЕНИЛ
-  other                     // ДРУГАЯ ПРИЧИНА
+  client_cancelled // КЛИЕНТ САМ ОТМЕНИЛ/ПОПРОСИЛ
+  client_no_show // НЕ ЯВИЛСЯ
+  specialist_cancelled // СОТРУДНИК ОТМЕНИЛ
+  other // ДРУГАЯ ПРИЧИНА
 }
 
 enum COUNTER_TYPE {
@@ -196,665 +197,673 @@ enum TRANSACTION_CATEGORY_ICON {
 }
 
 model Session {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  token         String
-  expiresAt     DateTime      @map("expires_at")
-  ipAddress     String        @map("ip_address")
+  token     String
+  expiresAt DateTime @map("expires_at")
+  ipAddress String   @map("ip_address")
 
-  user          User?         @relation("user_session", fields: [userId], references: [id], onDelete: Cascade)
-  userId        String?       @map("user_id")
+  account   Account @relation("account_session", fields: [accountId], references: [id], onDelete: Cascade)
+  accountId String  @map("account_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
+  @@index([accountId])
+  @@index([expiresAt])
+  @@index([token])
   @@map("sessions")
 }
 
+model Account {
+  id        String   @id @default(uuid())
+  email        String @unique
+  phone           String
+  phoneNormalized String? @map("phone_normalized")
+
+  passwordHash String @map("password_hash")
+
+  user    User?   @relation("account_user")
+  sessions Session[] @relation("account_session")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("accounts")
+}
+
+model User {
+  id String @id @default(uuid())
+  publicCode Int @unique @default(autoincrement()) @map("public_code")
+
+  account   Account @relation("account_user", fields: [accountId], references: [id], onDelete: Cascade)
+  accountId String  @unique @map("account_id")
+
+  firstName String  @map("first_name")
+  lastName  String? @map("last_name")
+  avatar String?
+  position String?
+
+  status   UserStatus @default(invited)
+  hasSeenProductTour Boolean @default(false) @map("has_seen_product_tour")
+
+  role   Role? @relation("user_role", fields: [roleId], references: [id])
+  roleId Int?  @map("role_id")
+
+  company   Company? @relation("company_user", fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String?  @map("company_id")
+
+  locations UserLocation[] @relation("user_location")
+  services  UserService[]  @relation("user_service")
+
+  settings           Settings?           @relation("user_setting")
+  onboardingProgress OnboardingProgress? @relation("user_onboarding_progress")
+
+  bookings BookingService[] @relation("booking_employee")
+
+  createdAt     DateTime       @default(now()) @map("created_at")
+  updatedAt     DateTime       @updatedAt @map("updated_at")
+
+@@index([companyId])
+  @@map("users")
+}
+
 model CustomerSession {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  token         String
-  expiresAt     DateTime      @map("expires_at")
-  ipAddress     String        @map("ip_address")
+  token     String
+  expiresAt DateTime @map("expires_at")
+  ipAddress String   @map("ip_address")
 
-  customer       CustomerAccount     @relation("customer_session", fields: [customerId], references: [id], onDelete: Cascade)
-  customerId     String       @map("customer_id")
+  customer   CustomerAccount @relation("customer_session", fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String          @map("customer_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("customer_sessions")
 }
 
 model Role {
-  id            Int             @id              @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  name          String
-  
+  name String @unique
+
   permissions   Permission[]   @relation("role_permissions")
   users         User[]         @relation("user_role")
   userLocations UserLocation[] @relation("user_location_role")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("roles")
 }
 
 model Permission {
-  id            Int             @id              @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  name          String        @unique
-  
-  roles         Role[]        @relation("role_permissions")
-  
+  name String @unique
+
+  roles Role[] @relation("role_permissions")
+
   @@map("permissions")
 }
 
-model User {
-  id            String        @id               @default(uuid())
-
-  publicCode    Int           @unique           @default(autoincrement())       @map("public_code")
-
-  email         String        @unique
-  passwordHash  String?       @map("password_hash")
-
-  phone         String        // @unique
-  phoneNormalized String?     @map("phone_normalized")
-
-  firstName     String        @map("first_name")
-  lastName      String?       @map("last_name")
-
-  avatar        String?
-
-  status        UserStatus    @default(invited)
-  position      String?
-
-  hasSeenProductTour           Boolean         @default(false)         @map("has_seen_product_tour")
-  
-  role          Role?          @relation("user_role", fields: [roleId], references: [id])
-  roleId        Int?           @map("role_id")
-
-  company       Company?       @relation("company_user", fields: [companyId], references: [id], onDelete: Cascade)
-  companyId     String?        @map("company_id")
-
-  locations     UserLocation[] @relation("user_location")
-  services      UserService[]  @relation("user_service")
-  
-  settings      Settings?      @relation("user_setting")
-  onboardingProgress           OnboardingProgress?      @relation("user_onboarding_progress")
-  notes         CustomerNote[] @relation("note_author")
-  
-  
-  bookings      BookingService[]                        @relation("booking_employee")
-
-  sessions      Session[]     @relation("user_session")
-
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
-
-  @@map("users")
-}
-
 model Invite {
-  id            String        @id               @default(cuid())
+  id String @id @default(cuid())
 
-  token         String        @unique
-  email         String
-  expiresAt     DateTime      @map("expires_at")
-  location      Location      @relation("location_invite", fields: [locationId], references: [id], onDelete: Cascade)
-  role          Int?           
-  locationId    String        @map("location_id")
+  token      String   @unique
+  email      String
+  expiresAt  DateTime @map("expires_at")
+  location   Location @relation("location_invite", fields: [locationId], references: [id], onDelete: Cascade)
+  role       Int?
+  locationId String   @map("location_id")
 
-  action        InviteAction
+  action InviteAction
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("invites")
 }
 
 model OnboardingProgress {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  hasCreatedService           Boolean           @default(false)           @map("has_created_service")
-  hasCreatedBooking           Boolean           @default(false)           @map("has_created_booking")
-  hasCreatedSchedule          Boolean           @default(false)           @map("has_created_schedule")
+  hasCreatedService  Boolean @default(false) @map("has_created_service")
+  hasCreatedBooking  Boolean @default(false) @map("has_created_booking")
+  hasCreatedSchedule Boolean @default(false) @map("has_created_schedule")
 
-  isDismissed   Boolean       @default(false)   @map("is_dismissed")
+  isDismissed Boolean @default(false) @map("is_dismissed")
 
-  user          User          @relation("user_onboarding_progress", fields: [userId], references: [id], onDelete: Cascade)
-  userId        String        @unique           @map("user_id")
+  user   User   @relation("user_onboarding_progress", fields: [userId], references: [id], onDelete: Cascade)
+  userId String @unique @map("user_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("onboarding_progress")
 }
 
 model PageVisibility {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  settings      Settings      @relation("settings_pages", fields: [settingsId], references: [id], onDelete: Cascade)
-  settingsId    String        @map("settings_id")
+  settings   Settings @relation("settings_pages", fields: [settingsId], references: [id], onDelete: Cascade)
+  settingsId String   @map("settings_id")
 
-  page          AppPage
-  isVisible     Boolean       @default(true)    @map("is_visible")
+  page      AppPage
+  isVisible Boolean @default(true) @map("is_visible")
 
   @@unique([settingsId, page])
   @@map("page_visibility")
 }
 
 model Settings {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  user          User          @relation("user_setting", fields: [userId], references: [id], onDelete: Cascade)
-  userId        String        @unique           @map("user_id")
+  user   User   @relation("user_setting", fields: [userId], references: [id], onDelete: Cascade)
+  userId String @unique @map("user_id")
 
-  pages         PageVisibility[]                @relation("settings_pages")
-  customTheme   Theme?        @relation("settings_custom_theme")
-  themePreset      ThemePreset? @relation("settings_theme_preset", fields: [themePresetId], references: [id])
-  themePresetId    Int?       @map("theme_preset_id")
+  pages         PageVisibility[] @relation("settings_pages")
+  customTheme   Theme?           @relation("settings_custom_theme")
+  themePreset   ThemePreset?     @relation("settings_theme_preset", fields: [themePresetId], references: [id])
+  themePresetId Int?             @map("theme_preset_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("settings")
 }
 
 model ThemePreset {
-  id               Int        @id               @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  name             String     @unique
-  backgroundColor  String     @map("background_color")
-  primaryColor     String     @map("primary_color")
-  secondaryColor   String     @map("secondary_color")
-  onSurface        String     @map("on_surface")
-  surface          String
-  mode             THEME_MODE
+  name            String     @unique
+  backgroundColor String     @map("background_color")
+  primaryColor    String     @map("primary_color")
+  secondaryColor  String     @map("secondary_color")
+  onSurface       String     @map("on_surface")
+  surface         String
+  mode            THEME_MODE
 
-  settings         Settings[] @relation("settings_theme_preset")
+  settings Settings[] @relation("settings_theme_preset")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("themes_preset")
 }
 
 model Theme {
-  id               Int        @id               @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  backgroundColor  String     @map("background_color")
-  primaryColor     String     @map("primary_color")
-  secondaryColor   String     @map("secondary_color")
-  onSurface        String     @map("on_surface")
-  surface          String
-  theme            THEME
+  backgroundColor String @map("background_color")
+  primaryColor    String @map("primary_color")
+  secondaryColor  String @map("secondary_color")
+  onSurface       String @map("on_surface")
+  surface         String
+  theme           THEME
 
-  settings         Settings @relation("settings_custom_theme", fields: [settingsId], references: [id], onDelete: Cascade)
-  settingsId       String   @unique @map("settings_id")
+  settings   Settings @relation("settings_custom_theme", fields: [settingsId], references: [id], onDelete: Cascade)
+  settingsId String   @unique @map("settings_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("themes")
 }
 
 model UserLocation {
-  id            String        @id               @default(uuid())
-  
-  user          User          @relation("user_location", fields: [userId], references: [id], onDelete: Cascade)
-  userId        String        @map("user_id")
-  location      Location      @relation(fields: [locationId], references: [id], onDelete: Cascade)
-  locationId    String        @map("location_id")
+  id String @id @default(uuid())
 
-  role          Role?         @relation("user_location_role", fields: [roleId], references: [id])
-  roleId        Int?          @map("role_id")
+  user       User     @relation("user_location", fields: [userId], references: [id], onDelete: Cascade)
+  userId     String   @map("user_id")
+  location   Location @relation(fields: [locationId], references: [id], onDelete: Cascade)
+  locationId String   @map("location_id")
 
-  note          String?
-  isBanned      Boolean       @default(false)   @map("is_banned")
-  birthday      String?
+  role   Role? @relation("user_location_role", fields: [roleId], references: [id])
+  roleId Int?  @map("role_id")
 
-  schedules     Schedule[]    @relation("user_location_schedule")
+  note     String?
+  isBanned Boolean @default(false) @map("is_banned")
+  birthday String?
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  schedules Schedule[] @relation("user_location_schedule")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@unique([userId, locationId])
   @@map("users_location")
 }
 
 model Address {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  street        String?
-  house         String?
-  city          String?
-  post_code     String?
-  country       String?
-  region        String?
-  timezone      String        @map("time_zone")
-  timezoneoffset String       @map("time_zone_offset")
-  positionLat   Decimal?      @map("position_lat")
-  positionLng   Decimal?      @map("position_lng")
+  street         String?
+  house          String?
+  city           String?
+  post_code      String?
+  country        String?
+  region         String?
+  timezone       String   @map("time_zone")
+  timezoneoffset String   @map("time_zone_offset")
+  positionLat    Decimal? @map("position_lat")
+  positionLng    Decimal? @map("position_lng")
 
-  location      Location?     @relation("location_address", fields: [locationId], references: [id], onDelete: Cascade)
-  locationId    String?       @unique           @map("location_id")
-  
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  location   Location? @relation("location_address", fields: [locationId], references: [id], onDelete: Cascade)
+  locationId String?   @unique @map("location_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("address")
 }
 
 model Specialization {
-  id            Int           @id               @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  name          String        @unique
-  tag           String?       @unique
-  description   String
-  icon          String
+  name        String  @unique
+  tag         String? @unique
+  description String
+  icon        String
 
-  companies     Company[]     @relation("company_specialization")
-  industry      Industry[]           @relation("specialization_industry")
+  companies Company[]  @relation("company_specialization")
+  industry  Industry[] @relation("specialization_industry")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("specializations")
 }
 
 model Industry {
-  id            Int           @id               @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  name          String
+  name String
 
   specialization   Specialization @relation("specialization_industry", fields: [specializationId], references: [id], onDelete: Cascade)
-  specializationId Int        @map("specialization_id")
+  specializationId Int            @map("specialization_id")
 
-  companies     Company[]     @relation("company_industry")
+  companies Company[] @relation("company_industry")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("industry")
 }
 
 model Company {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  name          String
-  publicName    String        @unique           @map("public_name")
+  name       String
+  publicName String @unique @map("public_name")
 
-  currency      CURRENCY
+  currency CURRENCY
 
-  logo          String?
-  widgetQrCode  String?       @map("widget_qr_code")
+  logo         String?
+  widgetQrCode String? @map("widget_qr_code")
 
-  users         User[]        @relation("company_user")
+  users User[] @relation("company_user")
 
-  specialization Specialization? @relation("company_specialization", fields: [specializationId], references: [id])
-  specializationId Int?       @map("specialization_id")
-  industry      Industry?     @relation("company_industry", fields: [industryId], references: [id])
-  industryId    Int?          @map("industry_id")
+  specialization   Specialization? @relation("company_specialization", fields: [specializationId], references: [id])
+  specializationId Int?            @map("specialization_id")
+  industry         Industry?       @relation("company_industry", fields: [industryId], references: [id])
+  industryId       Int?            @map("industry_id")
 
-  hasCustomers  Boolean       @default(false)   @map("has_customers")
-  hasEmployees  Boolean       @default(false)   @map("has_employees")
-  hasBookings   Boolean       @default(false)   @map("has_bookings")
-  hasOrders     Boolean       @default(false)   @map("has_orders")
-  hasServices   Boolean       @default(false)   @map("has_services")
-  hasSchedules  Boolean       @default(false)   @map("has_schedules")
+  hasCustomers Boolean @default(false) @map("has_customers")
+  hasEmployees Boolean @default(false) @map("has_employees")
+  hasBookings  Boolean @default(false) @map("has_bookings")
+  hasOrders    Boolean @default(false) @map("has_orders")
+  hasServices  Boolean @default(false) @map("has_services")
+  hasSchedules Boolean @default(false) @map("has_schedules")
 
-  services      Service[]     @relation("company_service")
-  serviceCategory ServiceCategory[]             @relation("company_service_category")
-  
-  locations     Location[]    @relation("company_locations")
+  services        Service[]         @relation("company_service")
+  serviceCategory ServiceCategory[] @relation("company_service_category")
 
-  customers     CustomerCompany[]    @relation("company_customers")
+  locations Location[] @relation("company_locations")
 
-  bookings      Booking[]     @relation("company_bookings")
+  customers CustomerCompany[] @relation("company_customers")
 
-  orders        Order[]
+  bookings Booking[] @relation("company_bookings")
 
-  transactions  Transaction[] @relation("company_transactions")
-  transactionCategories       TransactionCategory[]             @relation("company_transaction_categories")
-  invoices      Invoice[]     @relation("company_invoice")
-  counters      CompanyCounter[]  @relation("company_counter")
+  orders Order[]
 
-  onboarding    OnboardingSurvey? @relation("company_onboarding")
+  transactions          Transaction[]         @relation("company_transactions")
+  transactionCategories TransactionCategory[] @relation("company_transaction_categories")
+  invoices              Invoice[]             @relation("company_invoice")
+  counters              CompanyCounter[]      @relation("company_counter")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  onboarding OnboardingSurvey? @relation("company_onboarding")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("companies")
 }
 
 model CompanyCounter {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  companyId     String        @map("company_id")
-  company       Company       @relation("company_counter", fields: [companyId], references: [id])
+  companyId String  @map("company_id")
+  company   Company @relation("company_counter", fields: [companyId], references: [id])
 
-  type          COUNTER_TYPE
-  value         Int           @default(0)
+  type  COUNTER_TYPE
+  value Int          @default(0)
 
   @@unique([companyId, type])
   @@map("company_counters")
 }
 
 model OnboardingSurvey {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  clientsRange  ClientsRange? @map("clients_range")
-  source        String?
-  mainGoal      String?       @map("main_goal")
+  clientsRange ClientsRange? @map("clients_range")
+  source       String?
+  mainGoal     String?       @map("main_goal")
 
-  companyId     String        @unique
-  company       Company       @relation("company_onboarding", fields: [companyId], references: [id], onDelete: Cascade)
-  
-  createdAt     DateTime      @default(now())   @map("created_at")
+  companyId String  @unique
+  company   Company @relation("company_onboarding", fields: [companyId], references: [id], onDelete: Cascade)
+
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@map("onboarding_survey")
 }
 
 model Location {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  publicCode    Int           @unique           @default(autoincrement())       @map("public_code")
+  publicCode Int @unique @default(autoincrement()) @map("public_code")
 
-  name          String
-  description   String?
-  phone         String
-  phoneNormalized String?     @map("phone_normalized")
-  comfort       String[]
-  category      String[]
-  avatar        String?
+  name            String
+  description     String?
+  phone           String
+  phoneNormalized String?  @map("phone_normalized")
+  comfort         String[]
+  category        String[]
+  avatar          String?
 
-  address       Address?      @relation("location_address")
+  address Address? @relation("location_address")
 
-  active        Boolean       @default(true)
+  active Boolean @default(true)
 
   // type          LocationType? @default(offline)
 
-  company       Company       @relation("company_locations", fields: [companyId], references: [id], onDelete: Cascade)
-  companyId     String        @map("company_id")
+  company   Company @relation("company_locations", fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String  @map("company_id")
 
-  bookings      Booking[]     @relation("booking_locations")
+  bookings Booking[] @relation("booking_locations")
 
-  users         UserLocation[]
-  services      LocationService[]               @relation("location_service")
+  users    UserLocation[]
+  services LocationService[] @relation("location_service")
 
-  invites       Invite[]      @relation("location_invite")
+  invites Invite[] @relation("location_invite")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("locations")
 }
 
-/*
-  ===== КЛИЕНТ =====
-*/
+/**
+ * ===== КЛИЕНТ =====
+ */
 model Customer {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  firstName     String?       @map("first_name")
-  lastName      String?       @map("last_name")
-  email         String?
-  phone         String        @unique
-  phoneNormalized String?     @map("phone_normalized")
-  birthday      String?
-  avatar        String?
+  firstName       String? @map("first_name")
+  lastName        String? @map("last_name")
+  email           String?
+  phone           String  @unique
+  phoneNormalized String? @map("phone_normalized")
+  birthday        String?
+  avatar          String?
 
-  account       CustomerAccount?  @relation("account_customer")
-  companies     CustomerCompany[] @relation("customer_company_customer")
-  bookings      Booking[]       @relation("booking_customer")
+  account   CustomerAccount?  @relation("account_customer")
+  companies CustomerCompany[] @relation("customer_company_customer")
+  bookings  Booking[]         @relation("booking_customer")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([email])
   @@map("customers")
 }
 
 model CustomerAccount {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  phone         String        @unique
-  verified      Boolean       @default(false)
-  lastLoginAt   DateTime?     @map("last_login_at")
+  phone       String    @unique
+  verified    Boolean   @default(false)
+  lastLoginAt DateTime? @map("last_login_at")
 
-  customer      Customer      @relation("account_customer", fields: [customerId], references: [id], onDelete: Cascade)
-  customerId    String        @unique           @map("customer_id")
-  sessions      CustomerSession[]               @relation("customer_session")
+  customer   Customer          @relation("account_customer", fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String            @unique @map("customer_id")
+  sessions   CustomerSession[] @relation("customer_session")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("customer_accounts")
 }
 
 model CustomerCompany {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  customer      Customer      @relation("customer_company_customer", fields: [customerId], references: [id], onDelete: Cascade)
-  customerId    String        @map("customer_id")
+  customer   Customer @relation("customer_company_customer", fields: [customerId], references: [id], onDelete: Cascade)
+  customerId String   @map("customer_id")
 
-  firstName     String?       @map("first_name")
-  lastName      String?       @map("last_name")
+  firstName String? @map("first_name")
+  lastName  String? @map("last_name")
 
-  note          String?
-  isBanned      Boolean?      @default(false)   @map("is_banned")
+  note     String?
+  isBanned Boolean? @default(false) @map("is_banned")
 
-  documents     CustomerNote[] @relation("note_customer_company")
+  documents CustomerNote[] @relation("note_customer_company")
 
-  company       Company       @relation("company_customers", fields: [companyId], references: [id], onDelete: Cascade)
-  companyId     String        @map("company_id")
+  company   Company @relation("company_customers", fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String  @map("company_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@unique([customerId, companyId])
   @@map("customer_companies")
 }
 
 model CustomerNote {
-  id            String        @id               @default(uuid(7))
+  id String @id @default(uuid(7))
 
-  name          String?
-  tag           CUSTOMER_NOTE_TAG?              @default(general)
-  
-  content       Json?
+  name String?
+  tag  CUSTOMER_NOTE_TAG? @default(general)
 
-  isPinned      Boolean       @default(false)
-  isArchived    Boolean       @default(false)
-  isLocked      Boolean       @default(false)
+  content Json?
 
-  customerCompanyId           String             @map("customer_company_id")
-  customerCompany             CustomerCompany    @relation("note_customer_company", fields: [customerCompanyId], references: [id], onDelete: Cascade)
+  isPinned   Boolean @default(false)
+  isArchived Boolean @default(false)
+  isLocked   Boolean @default(false)
 
-  authorId      String        @map("author_id")
-  author        User          @relation("note_author", fields: [authorId], references: [id])
+  customerCompanyId String          @map("customer_company_id")
+  customerCompany   CustomerCompany @relation("note_customer_company", fields: [customerCompanyId], references: [id], onDelete: Cascade)
 
-  bookingId     String?       @map("booking_id")
-  booking       Booking?      @relation("note_booking", fields: [bookingId], references: [id])
-  
-  createdAt     DateTime      @default(now())   @map("created_at")
+  bookingId String?  @map("booking_id")
+  booking   Booking? @relation("note_booking", fields: [bookingId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@map("customer_note")
 }
 
-/*
-  ===== УСЛУГИ СОТРУДНИКА =====
-*/
+/**
+ * ===== УСЛУГИ СОТРУДНИКА =====
+ */
 model UserService {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  user          User          @relation("user_service", fields: [userId], references: [id], onDelete: Cascade)
-  userId        String        @map("user_id")
+  user   User   @relation("user_service", fields: [userId], references: [id], onDelete: Cascade)
+  userId String @map("user_id")
 
-  service       Service       @relation("service_user", fields: [serviceId], references: [id], onDelete: Cascade)
-  serviceId     String        @map("service_id")
+  service   Service @relation("service_user", fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId String  @map("service_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@unique([userId, serviceId])
   @@map("user_services")
 }
 
-/*
-  ===== УСЛУГИ ЛОКАЦИИ =====
-*/
+/**
+ * ===== УСЛУГИ ЛОКАЦИИ =====
+ */
 model LocationService {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  location      Location      @relation("location_service", fields: [locationId], references: [id], onDelete: Cascade)
-  locationId    String        @map("location_id")
+  location   Location @relation("location_service", fields: [locationId], references: [id], onDelete: Cascade)
+  locationId String   @map("location_id")
 
-  service       Service       @relation("service_location", fields: [serviceId], references: [id], onDelete: Cascade)
-  serviceId     String        @map("service_id")
+  service   Service @relation("service_location", fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId String  @map("service_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@unique([locationId, serviceId])
   @@map("location_services")
 }
 
-/*
-  ===== УСЛУГИ =====
-*/
+/**
+ * ===== УСЛУГИ =====
+ */
 model Service {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  publicCode    Int           @unique           @default(autoincrement())       @map("public_code")
+  publicCode Int @unique @default(autoincrement()) @map("public_code")
 
-  name          String
-  publicName    String?       @map("public_name")
-  mark          MarkEnum      // цвет
+  name       String
+  publicName String?  @map("public_name")
+  mark       MarkEnum // цвет
   // mark          String      // цвет
 
-  duration      Int
+  duration Int
 
-  type          ServiceType
+  type ServiceType
 
   // days          String[]?
   // timeStart     String?       @map("time_start")
   // timeEnd       String?       @map("time_end")
 
-  category      String?
-  avatar        String?
+  category String?
+  avatar   String?
 
-  company       Company       @relation("company_service", fields: [companyId], references: [id], onDelete: Cascade)
-  companyId     String
+  company   Company @relation("company_service", fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String
 
-  price         ServicePrice? @relation("service_prices")
-  discount      DiscountPrice?                  @relation("service_discount")
-  discountId    Int?          @unique
-  bookings      BookingService[]                @relation("booking_service")
+  price      ServicePrice?    @relation("service_prices")
+  discount   DiscountPrice?   @relation("service_discount")
+  discountId Int?             @unique
+  bookings   BookingService[] @relation("booking_service")
 
-  users         UserService[]                   @relation("service_user")
-  locations     LocationService[]               @relation("service_location")
+  users     UserService[]     @relation("service_user")
+  locations LocationService[] @relation("service_location")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("services")
 }
 
 model ServiceCategory {
-  id            Int           @id               @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  name          String
+  name String
 
-  company       Company       @relation("company_service_category", fields: [companyId], references: [id], onDelete: Cascade)
-  companyId     String        @map("company_id")
+  company   Company @relation("company_service_category", fields: [companyId], references: [id], onDelete: Cascade)
+  companyId String  @map("company_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("service_category")
 }
 
 model ServicePrice {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
   // price         Decimal       @db.Decimal(10, 2)
-  price         Int
-  costPrice     Int?          @map("cost_price") // себестоимость
+  price     Int
+  costPrice Int? @map("cost_price") // себестоимость
 
-  requiresDeposit             Boolean           @default(false)           @map("requires_deposit")
-  depositPercent              Int?              @map("deposit_percent")
-  cancellationDeadlineHours   Int?              @default(24)              @map("cancellation_deadline_hours")
+  requiresDeposit           Boolean @default(false) @map("requires_deposit")
+  depositPercent            Int?    @map("deposit_percent")
+  cancellationDeadlineHours Int?    @default(24) @map("cancellation_deadline_hours")
 
-  service       Service       @relation("service_prices", fields: [serviceId], references: [id], onDelete: Cascade)
-  serviceId     String        @unique           @map("service_id")
+  service   Service @relation("service_prices", fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId String  @unique @map("service_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("service_prices")
 }
 
 model DiscountPrice {
-  id            Int           @id               @default(autoincrement())
-  
-  dateType      DATE_TYPE?    @map("date_type")
-  days          String[]
-  // price         Decimal?      @db.Decimal(10, 2)
-  price         Int?
-  timeStart     String?       @map("time_start")
-  timeEnd       String?       @map("time_end")
+  id Int @id @default(autoincrement())
 
-  service       Service       @relation("service_discount", fields: [serviceId], references: [id], onDelete: Cascade)
-  serviceId     String        @unique @map("service_id")
-  
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  dateType  DATE_TYPE? @map("date_type")
+  days      String[]
+  // price         Decimal?      @db.Decimal(10, 2)
+  price     Int?
+  timeStart String?    @map("time_start")
+  timeEnd   String?    @map("time_end")
+
+  service   Service @relation("service_discount", fields: [serviceId], references: [id], onDelete: Cascade)
+  serviceId String  @unique @map("service_id")
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("discount_price")
 }
 
-/*
-  ===== БРОНИРОВАНИЯ =====
-*/
+/**
+ * ===== БРОНИРОВАНИЯ =====
+ */
 model Booking {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  publicCode    Int           @unique           @default(autoincrement())       @map("public_code")
+  publicCode Int @unique @default(autoincrement()) @map("public_code")
 
-  comment       String?
-  status        BookingStatus @default(new)
-  tag           String?       @unique
+  comment String?
+  status  BookingStatus @default(new)
+  tag     String?       @unique
 
-  type          BookingType? @default(offline)
+  type BookingType? @default(offline)
 
-  mark          MarkEnum?    @default(orange)
+  mark MarkEnum? @default(orange)
 
-  location      Location     @relation("booking_locations", fields: [locationId], references: [id])
-  locationId    String
+  location   Location @relation("booking_locations", fields: [locationId], references: [id])
+  locationId String
 
-  customer      Customer     @relation("booking_customer", fields: [customerId], references: [id])
-  customerId    String
+  customer   Customer @relation("booking_customer", fields: [customerId], references: [id])
+  customerId String
 
-  services      BookingService[]                @relation("booking_services")
-  notes         CustomerNote[]                  @relation("note_booking")
+  services BookingService[] @relation("booking_services")
+  notes    CustomerNote[]   @relation("note_booking")
 
-  cancelledAt   DateTime?     @map("cancelled_at")
-  cancelReason  CANCEL_REASON? @map("cancel_reason")
+  cancelledAt  DateTime?      @map("cancelled_at")
+  cancelReason CANCEL_REASON? @map("cancel_reason")
 
-  order         Order?        @relation("booking_order", fields: [orderId], references: [id])
-  orderId       String?
+  order   Order?  @relation("booking_order", fields: [orderId], references: [id])
+  orderId String?
 
-  history       OrderBookingHistory[]           @relation("booking_order_history")
+  history OrderBookingHistory[] @relation("booking_order_history")
 
-  company       Company       @relation("company_bookings", fields: [companyId], references: [id])
-  companyId     String        @map("company_id")
+  company   Company @relation("company_bookings", fields: [companyId], references: [id])
+  companyId String  @map("company_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@index([companyId])
   @@index([customerId])
@@ -862,100 +871,100 @@ model Booking {
 }
 
 model BookingService {
-  id            String        @id               @default(uuid())
-  
-  unitPrice     Int           @map("unit_price")
-  duration      Int
+  id String @id @default(uuid())
 
-  startTime     DateTime      @map("start_time")
-  endTime       DateTime      @map("end_time")
+  unitPrice Int @map("unit_price")
+  duration  Int
+
+  startTime DateTime @map("start_time")
+  endTime   DateTime @map("end_time")
   // date          DateTime      @db.Date
 
-  count         Int           @default(1)
+  count Int @default(1)
 
-  booking       Booking       @relation("booking_services", fields: [bookingId], references: [id], onDelete: Cascade)
-  bookingId     String
+  booking   Booking @relation("booking_services", fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId String
 
-  service       Service       @relation("booking_service", fields: [serviceId], references: [id])
-  serviceId     String
+  service   Service @relation("booking_service", fields: [serviceId], references: [id])
+  serviceId String
 
-  employee      User          @relation("booking_employee", fields: [employeeId], references: [id], onDelete: Restrict)
-  employeeId    String        @map("employee_id")
+  employee   User   @relation("booking_employee", fields: [employeeId], references: [id], onDelete: Restrict)
+  employeeId String @map("employee_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([serviceId, employeeId])
   @@map("booking_services")
 }
 
-/*
-  ===== ЗАКАЗЫ =====
-*/
+/**
+ * ===== ЗАКАЗЫ =====
+ */
 model Order {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  publicCode    Int           @unique           @default(autoincrement())       @map("public_code")
+  publicCode Int @unique @default(autoincrement()) @map("public_code")
 
   tag           String?
-  status        OrderStatus   @default(unpaid)
+  status        OrderStatus  @default(unpaid)
   subtotal      Int
   total         Int
   discount      Int?
-  paymentMethod PaymentType?   @map("payment_method")
-  paidAt        DateTime?     @map("paid_at")
+  paymentMethod PaymentType? @map("payment_method")
+  paidAt        DateTime?    @map("paid_at")
   comment       String?
 
-  isDeposit     Boolean       @default(false)   @map("is_deposit")
+  isDeposit Boolean @default(false) @map("is_deposit")
 
-  companyId     String        @map("company_id")
-  company       Company       @relation(fields: [companyId], references: [id])
+  companyId String  @map("company_id")
+  company   Company @relation(fields: [companyId], references: [id])
 
-  bookings      Booking[]     @relation("booking_order")
-  history       OrderBookingHistory[]           @relation("order_history")
-  invoices      Invoice[]     @relation("order_invoice")
-  transactions  Transaction[] @relation("order_transaction")
+  bookings     Booking[]             @relation("booking_order")
+  history      OrderBookingHistory[] @relation("order_history")
+  invoices     Invoice[]             @relation("order_invoice")
+  transactions Transaction[]         @relation("order_transaction")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("orders")
 }
 
 model OrderBookingHistory {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  orderId     String   @map("order_id")
-  order       Order    @relation("order_history", fields: [orderId], references: [id], onDelete: Cascade)
+  orderId String @map("order_id")
+  order   Order  @relation("order_history", fields: [orderId], references: [id], onDelete: Cascade)
 
-  bookingId   String   @map("booking_id")
-  booking     Booking  @relation("booking_order_history", fields: [bookingId], references: [id], onDelete: Cascade)
+  bookingId String  @map("booking_id")
+  booking   Booking @relation("booking_order_history", fields: [bookingId], references: [id], onDelete: Cascade)
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  
+  createdAt DateTime @default(now()) @map("created_at")
+
   @@unique([orderId, bookingId])
   @@index([bookingId, orderId])
   @@map("order_booking_history")
 }
 
 model Invoice {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  tag           String?       // @unique
+  tag String? // @unique
 
-  type          INVOICE_TYPE  @default(paid)
-  amount        Int
-  status        INVOICE_STATUS                  @default(success)
-  snapshot      Json
+  type     INVOICE_TYPE   @default(paid)
+  amount   Int
+  status   INVOICE_STATUS @default(success)
+  snapshot Json
 
-  companyId     String        @map("company_id")
-  company       Company       @relation("company_invoice", fields: [companyId], references: [id])
+  companyId String  @map("company_id")
+  company   Company @relation("company_invoice", fields: [companyId], references: [id])
 
-  orderId       String        @map("order_id")
-  order         Order         @relation("order_invoice", fields: [orderId], references: [id], onDelete: Cascade)
+  orderId String @map("order_id")
+  order   Order  @relation("order_invoice", fields: [orderId], references: [id], onDelete: Cascade)
 
-  transaction   Transaction?
+  transaction Transaction?
 
-  createdAt     DateTime      @default(now())   @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@unique([companyId, tag])
   @@index([orderId])
@@ -963,79 +972,79 @@ model Invoice {
 }
 
 model Transaction {
-  id            String        @id               @default(uuid())
+  id String @id @default(uuid())
 
-  tag           String?
+  tag String?
 
-  type          TRANSACTION_TYPE                @default(earning)
-  amount        Int
-  description   String?
+  type        TRANSACTION_TYPE @default(earning)
+  amount      Int
+  description String?
 
-  companyId     String        @map("company_id")
-  company       Company       @relation("company_transactions" ,fields: [companyId], references: [id])
+  companyId String  @map("company_id")
+  company   Company @relation("company_transactions", fields: [companyId], references: [id])
 
-  orderId       String?       @map("order_id")
-  order         Order?        @relation("order_transaction", fields: [orderId], references: [id])
+  orderId String? @map("order_id")
+  order   Order?  @relation("order_transaction", fields: [orderId], references: [id])
 
-  invoiceId     String?       @unique           @map("invoice_id")
-  invoice       Invoice?      @relation(fields: [invoiceId], references: [id])
+  invoiceId String?  @unique @map("invoice_id")
+  invoice   Invoice? @relation(fields: [invoiceId], references: [id])
 
-  categoryId    Int?          @map("category_id")
-  category      TransactionCategory?            @relation(fields: [categoryId], references: [id])
+  categoryId Int?                 @map("category_id")
+  category   TransactionCategory? @relation(fields: [categoryId], references: [id])
 
-  createdAt     DateTime      @default(now())   @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@index([companyId, createdAt])
   @@map("transactions")
 }
 
 model TransactionCategory {
-  id            Int             @id @default(autoincrement())
-  name          String
-  icon          TRANSACTION_CATEGORY_ICON
-  mark          MarkEnum?       @default(orange)
-  type          TRANSACTION_CATEGORY_TYPE       @default(custom)
+  id   Int                       @id @default(autoincrement())
+  name String
+  icon TRANSACTION_CATEGORY_ICON
+  mark MarkEnum?                 @default(orange)
+  type TRANSACTION_CATEGORY_TYPE @default(custom)
 
-  companyId     String?         @map("company_id")
-  company       Company?        @relation("company_transaction_categories", fields: [companyId], references: [id])
-  transactions  Transaction[]
+  companyId    String?       @map("company_id")
+  company      Company?      @relation("company_transaction_categories", fields: [companyId], references: [id])
+  transactions Transaction[]
 
-  createdAt     DateTime        @default(now()) @map("created_at")
+  createdAt DateTime @default(now()) @map("created_at")
 
   @@unique([companyId, name])
   @@map("transaction_categories")
 }
 
-/*
-  ===== РАСПИСАНИЕ =====
-*/
+/**
+ * ===== РАСПИСАНИЕ =====
+ */
 model Schedule {
-  id            Int           @id               @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  date          DateTime      @db.Date
+  date DateTime @db.Date
 
-  intervals     ScheduleInterval[]              @relation("schedule_intervals_model")
+  intervals ScheduleInterval[] @relation("schedule_intervals_model")
 
-  userLocation  UserLocation  @relation("user_location_schedule", fields: [userLocationId], references: [id], onDelete: Cascade)
+  userLocation   UserLocation @relation("user_location_schedule", fields: [userLocationId], references: [id], onDelete: Cascade)
   userLocationId String       @map("user_location_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("schedules")
 }
 
 model ScheduleInterval {
-  id            Int           @id               @default(autoincrement())
+  id Int @id @default(autoincrement())
 
-  start         DateTime      @db.Time
-  end           DateTime      @db.Time
+  start DateTime @db.Time
+  end   DateTime @db.Time
 
-  schedule      Schedule      @relation("schedule_intervals_model", fields: [scheduleId], references: [id], onDelete: Cascade)
-  scheduleId    Int           @map("schedule_id")
+  schedule   Schedule @relation("schedule_intervals_model", fields: [scheduleId], references: [id], onDelete: Cascade)
+  scheduleId Int      @map("schedule_id")
 
-  createdAt     DateTime      @default(now())   @map("created_at")
-  updatedAt     DateTime      @updatedAt        @map("updated_at")
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
 
   @@map("schedule_intervals")
 }

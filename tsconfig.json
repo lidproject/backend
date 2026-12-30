@@ -1,25 +1,40 @@
 {
   "compilerOptions": {
-    "module": "commonjs",
-    "declaration": true,
-    "removeComments": true,
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+
+    "target": "es2024",
+    "rootDir": "./src",
+    "outDir": "./dist",
+    "tsBuildInfoFile": "./dist/.tsbuildinfo",
+
+    "paths": {
+      "@/*": ["/src/*"],
+      "@config/*": ["./src/config/*"],
+      "@modules/*": ["./src/modules/*"],
+      "@shared/*": ["./src/shared/*"],
+      "@infra/*": ["./src/infra/*"],
+      "@prisma_generated/*": ["./src/infra/prisma/generated*"]
+    },
+
+    "types": ["node", "multer"],
+
     "emitDecoratorMetadata": true,
     "experimentalDecorators": true,
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true,
-    "target": "ES2023",
-    "sourceMap": true,
-    "outDir": "./dist",
-    "paths": {
-      "@/*": ["./src/*"],
-    },
-    "types": ["node"],
-    "incremental": true,
-    "skipLibCheck": true,
+
+    "strict": true,
+    "strictPropertyInitialization": false,
     "strictNullChecks": true,
-    "forceConsistentCasingInFileNames": true,
     "noImplicitAny": false,
     "strictBindCallApply": false,
     "noFallthroughCasesInSwitch": false,
-  }
+
+    "incremental": true,
+    "sourceMap": true,
+    "removeComments": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true
+  },
+  "include": ["./src/**/*.ts"],
+  "exclude": ["./node_modules", "./dist", "./test"]
 }
